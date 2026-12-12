@@ -2,7 +2,7 @@ import type { ModelRuntime } from "./types.js";
 import { createAnthropicRuntime } from "./anthropic.js";
 import { createClaudeCodeRuntime, type ClaudeCodeIsolation } from "./claude-code.js";
 import { createCodexRuntime } from "./codex.js";
-import { createOpenCodeRuntime } from "./opencode.js";
+import { createOpenCodeRuntime, type OpenCodeRuntimeOptions } from "./opencode.js";
 import type { ProcessEnvironmentInheritance, ProcessGroupMode } from "./process.js";
 
 export const MODEL_RUNTIME_PROFILES = ["claude-code", "codex", "opencode", "anthropic"] as const;
@@ -26,6 +26,7 @@ export interface CreateModelRuntimeProfileOptions extends ModelRuntimeProfileSpe
   processGroup?: ProcessGroupMode;
   maxOutputBytes?: number;
   allowPromptedStructuredOutput?: boolean;
+  openCodeCliMode?: OpenCodeRuntimeOptions["cliMode"];
   apiKey?: string;
   baseUrl?: string;
   /** Anthropic profile only: SDK retries per invocation (default 0). */
@@ -52,6 +53,9 @@ export function createModelRuntimeProfile(options: CreateModelRuntimeProfileOpti
     ...(options.environment ? { environment: options.environment } : {}),
     ...(options.maxOutputBytes ? { maxOutputBytes: options.maxOutputBytes } : {}),
   };
+  if (options.profile !== "opencode" && options.openCodeCliMode !== undefined) {
+    throw new Error(options.profile + " profile does not support openCodeCliMode");
+  }
   if (options.profile !== "claude-code") {
     // Silently ignoring these would let a host believe a run was isolated when it was not.
     if (options.environmentInheritance !== undefined) throw new Error(`${options.profile} profile does not support environmentInheritance`);
@@ -68,7 +72,7 @@ export function createModelRuntimeProfile(options: CreateModelRuntimeProfileOpti
     case "codex": return createCodexRuntime(processOptions);
     case "opencode":
       if (!options.allowPromptedStructuredOutput) throw new Error("opencode structured tools require explicit prompted-output opt-in");
-      return createOpenCodeRuntime({ ...processOptions, structuredOutput: "prompted" });
+      return createOpenCodeRuntime({ ...processOptions, structuredOutput: "prompted", ...(options.openCodeCliMode ? { cliMode: options.openCodeCliMode } : {}) });
     case "anthropic":
       if (!options.apiKey) throw new Error("anthropic runtime requires an API key");
       return createAnthropicRuntime({

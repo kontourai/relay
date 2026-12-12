@@ -8,6 +8,8 @@ import { ModelInvocationError, type ModelInvocationOptions, type ModelInvocation
 export interface OpenCodeRuntimeOptions {
   /** OpenCode provider/model identifier, for example `zai/glm-5`. */
   model: string;
+  /** Use standalone for OpenCode 2.x. The default retains the legacy --pure invocation. */
+  cliMode?: "pure" | "standalone";
   executable?: string;
   cwd?: string;
   environment?: Readonly<NodeJS.ProcessEnv>;
@@ -56,7 +58,7 @@ export function createOpenCodeRuntime(options: OpenCodeRuntimeOptions): ModelRun
             abort: true,
             usage: true,
           },
-          codec: createOpenCodeCodec(options.model, structuredOutput),
+          codec: createOpenCodeCodec(options.model, structuredOutput, options.cliMode),
           cwd: options.cwd ?? temporaryRoot!,
           ...(options.environment ? { environment: options.environment } : {}),
           ...(options.maxOutputBytes ? { maxOutputBytes: options.maxOutputBytes } : {}),
@@ -70,12 +72,18 @@ export function createOpenCodeRuntime(options: OpenCodeRuntimeOptions): ModelRun
 }
 
 /** Public for profile conformance fixtures; applications should construct the runtime. */
-export function createOpenCodeCodec(model: string, structuredOutput: "reject" | "prompted" = "reject"): ProcessRuntimeCodec {
+export function createOpenCodeCodec(
+  model: string,
+  structuredOutput: "reject" | "prompted" = "reject",
+  cliMode: OpenCodeRuntimeOptions["cliMode"] = "pure",
+): ProcessRuntimeCodec {
+  if (cliMode !== "pure" && cliMode !== "standalone") throw new Error("Unknown OpenCode CLI mode");
+  const command = cliMode === "standalone" ? ["--standalone", "run", "--archived"] : ["--pure", "run"];
   return {
     prepare(request): ProcessInvocation {
       validateTools(request, structuredOutput);
       return {
-        args: ["--pure", "run", "--format", "json", "--model", model],
+        args: [...command, "--format", "json", "--model", model],
         stdin: serializeMessages(request, structuredOutput),
       };
     },

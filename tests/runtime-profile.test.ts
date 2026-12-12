@@ -21,6 +21,11 @@ describe("declarative runtime profiles", () => {
     assert.throws(() => createModelRuntimeProfile({ profile: "opencode", model: "zai/glm-5" }), /explicit prompted-output opt-in/);
     assert.equal(createModelRuntimeProfile({ profile: "opencode", model: "zai/glm-5", allowPromptedStructuredOutput: true }).capabilities().structuredToolsFidelity, "prompted");
   });
+  it("limits the OpenCode CLI mode to OpenCode and retains the prompted-output opt-in", () => {
+    const options = { model: "m", openCodeCliMode: "standalone" } as const;
+    assert.throws(() => createModelRuntimeProfile({ ...options, profile: "codex" }), /openCodeCliMode/);
+    assert.throws(() => createModelRuntimeProfile({ ...options, profile: "opencode" }), /prompted-output/);
+  });
   it("does not source hosted credentials implicitly", () => {
     assert.throws(() => createModelRuntimeProfile({ profile: "anthropic", model: "claude-haiku-4-5" }), /requires an API key/);
   });
