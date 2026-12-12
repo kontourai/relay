@@ -394,10 +394,18 @@ for fixtures.
 | `model` | An OpenCode `provider/model` identifier, such as `zai/glm-5`. Required. |
 | `structuredOutput` | `"reject"` (default) refuses any request with tools. `"prompted"` puts the selected tool's schema in the prompt. |
 | `executable` | Default `opencode`. |
+| `cliMode` | `"pure"` (default) for older CLIs or `"standalone"` for OpenCode 2.x. |
 | `cwd` | Working directory. Default: a fresh temporary directory, removed after the invocation. |
 | `environment`, `maxOutputBytes` | As for the process transport. |
 
-It runs `opencode --pure run --format json --model <model>` and joins the text
+The default command is `opencode --pure run --format json --model <model>`.
+OpenCode 2.5.1 removed `--pure`. Select `"standalone"` to run
+`opencode --standalone run --archived --format json --model <model>` instead.
+This starts a private server and archives the session. OpenCode can still read
+user configuration and retain session data. Configure tool permissions in the
+host environment. Relay never retries a failed command in another mode.
+
+Both commands join the text
 of every `text` event. Usage and `stopReason` come from the last step-finish
 event.
 
@@ -405,7 +413,7 @@ In prompted mode the response text, with one surrounding Markdown code fence
 removed, is parsed as JSON into `toolCalls[0]` (id `opencode-prompted-output`),
 and the result carries the warning `Structured output was prompt-enforced, not
 schema-enforced by OpenCode.` Unparseable JSON fails with a retryable
-`RUNTIME_FAILURE`. `createOpenCodeCodec(model, structuredOutput?)` is exported
+`RUNTIME_FAILURE`. `createOpenCodeCodec(model, structuredOutput?, cliMode?)` is exported
 for fixtures.
 
 ## Anthropic runtime
@@ -486,6 +494,7 @@ From `@kontourai/relay/runtime-profile`.
 | `profile`, `model` | all | Usually spread from `parseModelRuntimeProfile()`. |
 | `executable`, `cwd`, `environment`, `maxOutputBytes` | `claude-code`, `codex`, `opencode` | Forwarded to the runtime. |
 | `environmentInheritance`, `isolation`, `processGroup` | `claude-code` | Forwarded to the runtime. Any other profile throws when any of them is set, even to a value that would change nothing (`isolation: "none"`, `{ inherit: "all" }`), so a host never believes an option applied where it did not. |
+| `openCodeCliMode` | `opencode` | Forwarded as `cliMode`. Other profiles reject it. |
 | `allowPromptedStructuredOutput` | `opencode` | Required. Without it, construction throws. The runtime is always built with `structuredOutput: "prompted"`. |
 | `apiKey` | `anthropic` | Required. Without it, construction throws. The resolver never reads the environment. |
 | `baseUrl`, `maxRetries`, `timeoutMs` | `anthropic` | Forwarded to the runtime. |

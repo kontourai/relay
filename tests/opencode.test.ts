@@ -25,6 +25,14 @@ test("OpenCode defaults to rejecting structured tools honestly", () => {
     error instanceof ModelInvocationError && error.code === "INVALID_REQUEST");
 });
 
+test("OpenCode 2 standalone uses a private server and an archived session", () => {
+  const model = "zai-coding-plan/glm-5.4";
+  const invocation = createOpenCodeCodec(model, "prompted", "standalone").prepare(request);
+  assert.deepEqual(invocation.args, ["--standalone", "run", "--archived", "--format", "json", "--model", model]);
+  assert.equal(invocation.stdin, createOpenCodeCodec(model, "prompted").prepare(request).stdin);
+  assert.throws(() => createOpenCodeCodec(model, "reject", "standalone").prepare(request), ModelInvocationError);
+});
+
 test("OpenCode prompted mode projects JSON events with an explicit fidelity warning", () => {
   const codec = createOpenCodeCodec("zai/glm-5", "prompted");
   const invocation = codec.prepare(request);
