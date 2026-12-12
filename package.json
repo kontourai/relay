@@ -73,8 +73,8 @@
   },
   "devDependencies": {
     "@ai-sdk/provider": "^4.0.4",
-    "@kontourai/flow-agents": "11.2.0",
-    "@kontourai/veritas": "1.12.2",
+    "@kontourai/flow-agents": "11.2.1",
+    "@kontourai/veritas": "1.12.3",
     "@types/json-schema": "^7.0.15",
     "@types/node": "^26.1.2",
     "typescript": "^7.0.2"
