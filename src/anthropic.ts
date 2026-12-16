@@ -32,12 +32,22 @@ export interface AnthropicRuntimeOptions {
   now?: () => number;
 }
 
+// The slice of the SDK module Relay uses. Kept local so the public declarations
+// never reference SDK types and type-checking does not track SDK releases.
+interface AnthropicSdkModule {
+  default: new (input: { apiKey: string; baseURL?: string; maxRetries: number; timeout?: number; openTelemetry: { traces: false; propagation: false } }) => { messages: AnthropicMessagesClient };
+}
+
 async function clientFor(options: AnthropicRuntimeOptions): Promise<AnthropicMessagesClient> {
   if (options.client) return options.client;
   const apiKey = options.apiKey ?? process.env["ANTHROPIC_API_KEY"];
   if (!apiKey) throw new ModelInvocationError("AUTHENTICATION_FAILED", "No Anthropic-compatible API key supplied", false);
-  const moduleName = "@anthropic-ai/sdk";
-  const loaded = await (Function("m", "return import(m)")(moduleName) as Promise<{ default: new (input: { apiKey: string; baseURL?: string; maxRetries: number; timeout?: number; openTelemetry: { traces: false; propagation: false } }) => { messages: AnthropicMessagesClient } }>);
+  // A lazy import with a string-literal specifier: the optional peer is loaded
+  // only here, and bundlers and deployment file tracers can still see it. The
+  // attached handler marks a missing SDK as a runtime failure rather than a
+  // build error for bundlers that honor it (esbuild), so hosts that only inject
+  // clients or use CLI profiles can bundle without the optional peer.
+  const loaded = await import("@anthropic-ai/sdk").catch((error: unknown) => { throw error; }) as unknown as AnthropicSdkModule;
   return new loaded.default({
     apiKey,
     // Do not let the host SDK telemetry capture or propagate invocation data.

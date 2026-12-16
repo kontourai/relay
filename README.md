@@ -269,7 +269,9 @@ explicit constructor inputs and are never read by the profile resolver.
 ## Anthropic-compatible runtime
 
 The optional `/anthropic` entrypoint loads `@anthropic-ai/sdk` only when a
-client is not injected:
+client is not injected. It uses a lazy `import("@anthropic-ai/sdk")` with a
+string-literal specifier, so bundlers and deployment file tracers can include
+the SDK, and it needs no runtime code generation:
 
 ```ts
 import { createAnthropicRuntime } from "@kontourai/relay/anthropic";
