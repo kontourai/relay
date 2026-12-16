@@ -20,7 +20,10 @@ Peer dependencies:
   `@kontourai/relay/ai-sdk` entrypoint.
 - `@anthropic-ai/sdk` (`>=0.40.0`) is optional. The
   `@kontourai/relay/anthropic` entrypoint loads it only when you do not inject
-  your own client. Install it if you use that runtime without a client.
+  your own client. Install it if you use that runtime without a client. If
+  you bundle that entrypoint or `@kontourai/relay/runtime-profile` without
+  the SDK and your bundler reports that it cannot resolve it, mark
+  `@anthropic-ai/sdk` as external.
 
 The local harness runtimes (`claude-code`, `codex`, `opencode`) need the
 matching CLI installed and already authenticated. Relay runs the executable;

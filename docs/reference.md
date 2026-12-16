@@ -437,6 +437,20 @@ tracing and propagation where the SDK supports these options (including 1.6.0).
 Older supported SDK versions may ignore these options; check their telemetry
 behavior before use. An injected client retains its owner's telemetry policy.
 
+SDK loading: the module never imports `@anthropic-ai/sdk` at load time. The
+first invocation without an injected `client` runs
+`import("@anthropic-ai/sdk")` with a string-literal specifier and no runtime
+code generation. It works on hosts that disallow `eval` and `Function`, and
+bundlers and deployment file tracers (such as Next.js output tracing) can see
+the SDK and include it. If the SDK is missing at that point, the invocation
+fails with `RUNTIME_FAILURE`, and the error's `cause.code` is
+`ERR_MODULE_NOT_FOUND`. Injected clients and the CLI runtimes never load the
+SDK. The import has a rejection handler attached, so esbuild treats a missing
+SDK as a runtime failure rather than a build error. Other bundlers that bundle
+this entrypoint or `@kontourai/relay/runtime-profile` may still try to resolve
+the SDK at build time. Install the SDK, or mark it external, when you bundle
+without it.
+
 Request mapping: `system` messages are joined with blank lines into `system`;
 `tool` messages are sent as `user` messages; tool results become `tool_result`
 blocks. `toolChoice` maps to `tool`, `any` (for `required`), or `auto`. The
@@ -518,6 +532,7 @@ Common failures and what they mean. The message text is the `message` of the
 | `<Harness> authentication failed` | The CLI reported an authentication failure. Log in to the harness itself; Relay does not manage harness credentials. |
 | `<Harness> rate limited: <reason>` | The CLI hit a rate or usage limit. The error is retryable; the reason may include the reset time. |
 | `No Anthropic-compatible API key supplied` | The Anthropic runtime had no `apiKey`, no `client`, and no `ANTHROPIC_API_KEY`. |
+| `Model invocation failed` with `cause.code` `ERR_MODULE_NOT_FOUND` naming `@anthropic-ai/sdk` | The Anthropic runtime needed its built-in client and the optional SDK is not installed or was not included in the deployment. Install `@anthropic-ai/sdk` or inject a `client`. See [SDK loading](#anthropic-runtime). |
 | `No replay record matches this invocation` | `ReplayModelRuntime` received a request whose digest differs from every record. Any change to the request, including `metadata`, changes the digest. |
 | `Fake runtime has no queued result` | `FakeModelRuntime` was invoked more times than it had results. |
 | `runtime profile must use PROFILE:MODEL` | The profile string has no colon, or nothing before or after it. |
