@@ -24,6 +24,22 @@ describe("Anthropic-compatible runtime", () => {
     assert.deepEqual(normalized, { provider: "fixture-anthropic", model: "served-model", modelSource: "provider-reported", outputText: "working", toolCalls: [{ id: "tool:1", name: "submit", input: { value: 42 } }], usage: { inputTokens: 3, outputTokens: 4, totalTokens: 7 }, latencyMs: 7, stopReason: "tool_use" });
   });
 
+  it("reports prompt-cache tokens apart from input when the provider returns them", async () => {
+    const usage = (extra: Record<string, unknown>) => async () => {
+      const client: AnthropicMessagesClient = { async create() {
+        return { model: "m", stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 320, ...extra }, content: [{ type: "text", text: "ok" }] };
+      } };
+      return (await createAnthropicRuntime({ client, model: "m" }).invoke({ messages: [{ role: "user", content: "x" }] })).usage;
+    };
+    // The provider's input_tokens excludes cached input, so the two are reported side by side, never summed.
+    assert.deepEqual(await usage({ cache_read_input_tokens: 5200, cache_creation_input_tokens: 40 })(),
+      { inputTokens: 900, outputTokens: 320, totalTokens: 1220, cacheReadTokens: 5200, cacheWriteTokens: 40 });
+    assert.deepEqual(await usage({ cache_read_input_tokens: 0 })(), { inputTokens: 900, outputTokens: 320, totalTokens: 1220, cacheReadTokens: 0 });
+    // Absent, null or malformed: not reported, never a guess.
+    assert.deepEqual(await usage({})(), { inputTokens: 900, outputTokens: 320, totalTokens: 1220 });
+    assert.deepEqual(await usage({ cache_read_input_tokens: null, cache_creation_input_tokens: "many" })(), { inputTokens: 900, outputTokens: 320, totalTokens: 1220 });
+  });
+
   it("returns typed failures without exposing provider payloads", async () => {
     const client: AnthropicMessagesClient = { async create() { throw Object.assign(new Error("secret response"), { status: 429 }); } };
     await assert.rejects(() => createAnthropicRuntime({ client, model: "m" }).invoke({ messages: [{ role: "user", content: "x" }] }),

@@ -5,8 +5,18 @@ interface AnthropicMessage {
   model: string;
   content: Array<{ type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown }>;
   stop_reason: string | null;
-  usage: { input_tokens: number; output_tokens: number };
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    /** Input served from the provider's prompt cache. Reported apart from `input_tokens`, which excludes it. */
+    cache_read_input_tokens?: number | null;
+    /** Input written to the provider's prompt cache. Also excluded from `input_tokens`. */
+    cache_creation_input_tokens?: number | null;
+  };
 }
+
+const tokenCount = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
 export interface AnthropicMessagesClient {
   create(params: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<AnthropicMessage>;
@@ -105,6 +115,8 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ModelR
         const outputText = response.content.filter((block): block is { type: "text"; text: string } => block.type === "text").map(({ text }) => text).join("\n");
         const toolCalls = response.content.filter((block): block is { type: "tool_use"; id: string; name: string; input: unknown } => block.type === "tool_use")
           .map(({ id, name, input }) => ({ id, name, input }));
+        const cacheReadTokens = tokenCount(response.usage.cache_read_input_tokens);
+        const cacheWriteTokens = tokenCount(response.usage.cache_creation_input_tokens);
         return Object.freeze({
           provider,
           ...(typeof response.model === "string" && response.model
@@ -112,7 +124,13 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ModelR
             : { model: options.model, modelSource: "configured" as const }),
           outputText,
           toolCalls: Object.freeze(toolCalls),
-          usage: Object.freeze({ inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens, totalTokens: response.usage.input_tokens + response.usage.output_tokens }),
+          usage: Object.freeze({
+            inputTokens: response.usage.input_tokens,
+            outputTokens: response.usage.output_tokens,
+            totalTokens: response.usage.input_tokens + response.usage.output_tokens,
+            ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+            ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+          }),
           latencyMs: Math.max(0, now() - started),
           ...(response.stop_reason ? { stopReason: response.stop_reason } : {}),
         });
