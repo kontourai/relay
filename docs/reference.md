@@ -432,6 +432,14 @@ for fixtures.
 | `timeoutMs` | Per-request SDK timeout. Unset keeps the SDK default. A timeout is a retryable `PROVIDER_UNAVAILABLE`. |
 | `now` | Clock for `latencyMs`. |
 
+Usage: `inputTokens` and `outputTokens` are the response's `input_tokens` and
+`output_tokens`, and `totalTokens` is their sum. When the response carries
+`cache_read_input_tokens` or `cache_creation_input_tokens`, they are reported
+as `cacheReadTokens` and `cacheWriteTokens`. The Messages API counts cached
+input apart from `input_tokens`, so the full input of a request is the three
+added together, and a caller pricing a request needs all three. A provider
+that does not return the cache counts leaves both fields unset.
+
 For SDK clients Relay constructs, Relay disables the Anthropic SDK's OpenTelemetry
 tracing and propagation where the SDK supports these options (including 1.6.0).
 Older supported SDK versions may ignore these options; check their telemetry
